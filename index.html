@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Performance Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{margin:0;background:#000;color:#0f0;font-family:Consolas,monospace}
+.screen{display:none;padding:12px}
+.active{display:block}
+h2{color:#f0f}
+input,button{
+  width:100%;margin:4px 0;padding:8px;
+  background:#000;color:#0f0;border:1px solid #0f0
+}
+button:hover{background:#0f0;color:#000}
+.row{display:flex;gap:10px}
+.col{width:50%}
+.box{border:1px solid #0f0;padding:8px;margin-bottom:10px}
+.log{height:140px;overflow:auto;border:1px solid #0f0;padding:6px}
+.barbg{height:10px;background:#111}
+.bar{height:10px;width:0;background:#0f0}
+.small{font-size:12px;color:#aaa}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="screen active">
+  <h2>LOGIN</h2>
+  <input id="keyInput" type="password" placeholder="Enter key">
+  <button onclick="login()">LOGIN</button>
+  <div id="loginMsg" class="small"></div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="screen">
+  <h2>ADMIN PANEL</h2>
+
+  <div class="box">
+    <input id="newKey" placeholder="New user key">
+    <input id="days" type="number" placeholder="Days">
+    <button onclick="createKey()">CREATE KEY</button>
+  </div>
+
+  <div class="box">
+    <input id="extendKey" placeholder="Key to extend">
+    <input id="extendDays" type="number" placeholder="Add days">
+    <button onclick="extendKeyTime()">EXTEND KEY</button>
+  </div>
+
+  <div class="box">
+    <b>KEY LIST</b>
+    <pre id="keyList"></pre>
+  </div>
+
+  <div class="box">
+    <b>HISTORY</b>
+    <pre id="historyBox"></pre>
+  </div>
+
+  <button onclick="logout()">LOGOUT</button>
+</div>
+
+<!-- TOOL -->
+<div id="tool" class="screen">
+  <h2>TOOL MENU</h2>
+
+  <div class="row">
+    <div class="col">
+      <div class="box">
+        <b>[AIM]</b>
+        <button onclick="run('Aim Assist')">Aim Assist</button>
+      </div>
+
+      <div class="box">
+        <b>[PERFORMANCE]</b>
+        <button onclick="run('Fix Lag')">Fix Lag</button>
+        <button onclick="run('Increase FPS')">Increase FPS</button>
+        <button onclick="run('Reduce Stutter')">Reduce Stutter</button>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="box">
+        <b>[SYSTEM]</b>
+        <button onclick="run('Stabilize Touch')">Stabilize Touch</button>
+        <button onclick="run('Optimize RAM')">Optimize RAM</button>
+        <button onclick="run('Optimize Battery')">Optimize Battery</button>
+      </div>
+
+      <div class="box">
+        <b>[NETWORK]</b>
+        <button onclick="run('Network Stability')">Network Stability</button>
+        <button onclick="run('Anti Crash')">Anti Crash</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="barbg"><div id="bar" class="bar"></div></div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <button onclick="logout()">LOGOUT</button>
+</div>
+
+<script>
+const ADMIN_KEY="hkhoiz";
+
+let keys=JSON.parse(localStorage.getItem("keys")||"[]");
+let history=JSON.parse(localStorage.getItem("history")||"[]");
+
+function save(){
+  localStorage.setItem("keys",JSON.stringify(keys));
+  localStorage.setItem("history",JSON.stringify(history));
+}
+function now(){return new Date().toLocaleString();}
+function addHistory(t){history.push("["+now()+"] "+t);save();}
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  if(id==="admin"){updateKeyList();updateHistory();}
+}
+
+function login(){
+  const k=keyInput.value.trim();
+  if(k===ADMIN_KEY){
+    addHistory("ADMIN login");
+    show("admin");return;
+  }
+  const obj=keys.find(x=>x.key===k);
+  if(!obj){loginMsg.innerText="Key invalid";return;}
+  if(Date.now()>obj.exp){loginMsg.innerText="Key expired";return;}
+  addHistory("USER login "+k);
+  show("tool");
+}
+
+function logout(){keyInput.value="";show("login");}
+
+function createKey(){
+  const k=newKey.value.trim();
+  const d=parseInt(days.value);
+  if(!k||!d||d<=0)return;
+  const exp=Date.now()+d*86400000;
+  keys.push({key:k,exp:exp});
+  addHistory("Create key "+k);
+  save();newKey.value="";days.value="";
+  updateKeyList();
+}
+
+function extendKeyTime(){
+  const k=extendKey.value.trim();
+  const d=parseInt(extendDays.value);
+  const obj=keys.find(x=>x.key===k);
+  if(!obj||!d||d<=0)return;
+  obj.exp=(obj.exp>Date.now()?obj.exp:Date.now())+d*86400000;
+  addHistory("Extend key "+k);
+  save();extendKey.value="";extendDays.value="";
+  updateKeyList();
+}
+
+function updateKeyList(){
+  keyList.innerText=keys.map(x=>x.key+" | "+new Date(x.exp).toLocaleString()).join("\n");
+}
+function updateHistory(){
+  historyBox.innerText=history.slice(-50).join("\n");
+}
+
+let timer=null,p=0;
+function run(name){
+  if(timer)clearInterval(timer);
+  p=0;bar.style.width="0%";log.innerHTML="";
+  addLog("Start "+name);
+  timer=setInterval(()=>{
+    p++;bar.style.width=p+"%";
+    if(p%10===0)addLog("Processing "+name+" ...");
+    if(p>=100){
+      addLog(name+" DONE");
+      clearInterval(timer);
+    }
+  },200);
+}
+function addLog(t){
+  log.innerHTML+=t+"<br>";
+  log.scrollTop=log.scrollHeight;
+}
+</script>
+
+</body>
+</html>
